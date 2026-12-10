@@ -64,7 +64,12 @@ def with_token(player: Player, token: str) -> schemas.PlayerCreated:
 
 
 @app.get("/", include_in_schema=False)
-def demo_page():
+def game_page():
+    return FileResponse(Path(__file__).parent / "static" / "game.html")
+
+
+@app.get("/test", include_in_schema=False)
+def test_page():
     return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
