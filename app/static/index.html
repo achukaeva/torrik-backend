@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Торрик: проверка сервера</title>
+<style>body{font-family:system-ui,sans-serif;background:#66D3F5;margin:0;padding:16px;color:#452C1B}
+main{max-width:460px;margin:auto}section{background:#FFF2CD;border-radius:20px;padding:16px;margin-bottom:12px}
+h1{font-size:24px}h2{font-size:18px;margin:0 0 8px}input,button{font:inherit;padding:10px;border-radius:12px;border:1px solid #c9b27a;width:100%;margin-bottom:8px}
+button{background:#F9C52F;border:0;font-weight:600;cursor:pointer}#msg{font-weight:600}li{margin:4px 0}</style></head><body><main>
+<h1>Торрик: проверка сервера</h1><p>Страница для проверки: регистрация, вход, отправка результата и рейтинг.</p>
+<section><h2>Регистрация и вход</h2><input id="l" placeholder="Логин (латиницей)" autocomplete="username"><input id="p" type="password" placeholder="Пароль (от 8 символов)" autocomplete="current-password"><input id="n" placeholder="Имя в рейтинге (необязательно)">
+<button id="reg">Зарегистрироваться</button><button id="in">Войти</button><button id="out">Выйти</button></section>
+<section><h2>Игра</h2><p id="me">Вы не вошли.</p><button id="play">Сыграть маршрут (случайный результат)</button></section>
+<section><h2>Рейтинг</h2><ol id="lb"></ol></section><p id="msg" role="status"></p></main>
+<script>
+var $=function(i){return document.getElementById(i)},tok=null;try{tok=localStorage.getItem("tt")}catch(e){}
+function say(t){$("msg").textContent=t}
+async function api(path,method,body){var h={"Content-Type":"application/json"};if(tok)h.Authorization="Bearer "+tok;
+var r=await fetch(path,{method:method||"GET",headers:h,body:body?JSON.stringify(body):undefined});
+if(r.status===204)return null;var d=await r.json().catch(function(){return{}});
+if(!r.ok)throw new Error(typeof d.detail==="string"?d.detail:"Проверьте введённые данные ("+r.status+")");return d}
+function setTok(t){tok=t;try{t?localStorage.setItem("tt",t):localStorage.removeItem("tt")}catch(e){}}
+function form(){var b={login:$("l").value.trim(),password:$("p").value};if($("n").value.trim())b.nickname=$("n").value.trim();return b}
+function show(p){$("me").textContent=p?(p.nickname+": рекорд "+p.best_score+", сувениров "+p.souvenirs.length+(p.registered?"":" (гость)")):"Вы не вошли."}
+async function refresh(){try{show(tok?await api("/players/me"):null)}catch(e){setTok(null);show(null)}
+var rows=await api("/leaderboard");$("lb").textContent="";rows.forEach(function(r){var li=document.createElement("li");li.textContent=r.nickname+" — "+r.best_score+" очков, сувениров: "+r.souvenirs_count;$("lb").appendChild(li)});if(!rows.length)$("lb").textContent="Пока никого нет."}
+function act(f,ok){return async function(){try{await f();say(ok);await refresh()}catch(e){say(e.message)}}}
+$("reg").onclick=act(async function(){var d=await api("/auth/register","POST",form());setTok(d.token)},"Готово: вы зарегистрированы.");
+$("in").onclick=act(async function(){var d=await api("/auth/login","POST",form());setTok(d.token)},"Вы вошли.");
+$("out").onclick=act(async function(){if(tok)await api("/auth/logout","POST");setTok(null)},"Вы вышли.");
+$("play").onclick=act(async function(){if(!tok){var g=await api("/players","POST",{nickname:"Гость"});setTok(g.token)}
+var ids=[];while(ids.length<3){var k=Math.floor(Math.random()*42);if(ids.indexOf(k)<0)ids.push(k)}
+await api("/runs","POST",{score:10*Math.floor(Math.random()*12),souvenir_ids:ids})},"Результат отправлен.");
+refresh();
+</script></body></html>
